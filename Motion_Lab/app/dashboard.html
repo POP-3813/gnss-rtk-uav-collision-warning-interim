@@ -1,0 +1,548 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'self' 'unsafe-inline'; script-src 'self' 'unsafe-inline'; connect-src 'self'; base-uri 'none'; form-action 'none'">
+<title>GNSS position and velocity | Motion Lab</title>
+<style>
+:root{--ink:#182d40;--dim:#4d6372;--sea:#00675f;--copper:#a94817;--blue:#184a80;--line:#c4cfd4;--rule:#243b4d;--serif:Georgia,'Times New Roman',serif;--mono:Consolas,'Courier New',monospace;--paper:#fff;--faint:#f3f6f6}
+*{box-sizing:border-box}
+body{margin:0;background:#eef1f2;color:var(--ink);font:14px/1.45 'Segoe UI',Arial,sans-serif;font-variant-numeric:tabular-nums}
+main{max-width:1440px;margin:18px auto;background:var(--paper);padding:20px clamp(15px,3vw,44px) 22px;border-top:4px solid var(--ink)}
+h1,h2,p,figure{margin:0}h1,h2{font-family:var(--serif);font-weight:normal;letter-spacing:-.025em}h1{font-size:clamp(25px,2.5vw,38px);line-height:1.14}
+h2{font-size:clamp(17px,1.4vw,22px);line-height:1.25}
+.flex,.between,.legend,.tools,.status{display:flex;align-items:center;flex-wrap:wrap;gap:8px 16px}.between{justify-content:space-between}
+.running,.fig,dt,.status,th,.smallcap{font-size:11px;text-transform:uppercase;letter-spacing:.115em;font-weight:650}
+.running{padding-bottom:9px;border-bottom:1px solid var(--line);color:var(--dim)}.running strong{color:var(--ink)}.running strong span{margin:0 10px;color:#8c9b9e}
+.title{margin:14px 0}.subtitle{font-size:13px;color:var(--dim);margin-top:5px}
+#stamp{font:600 16px var(--mono);text-align:right}.status{gap:7px;color:var(--sea);justify-content:flex-end;margin-bottom:4px}.status:before{content:"";width:7px;height:7px;border-radius:50%;background:currentColor}.status.warn{color:var(--copper)}
+button,select{font:600 13px 'Segoe UI',Arial,sans-serif;line-height:1.2;color:var(--ink);border:1px solid #aab9be;background:#fff;border-radius:3px;padding:6px 10px;cursor:pointer;min-height:31px}
+button:hover,select:hover{border-color:var(--sea);color:var(--sea)}button:focus-visible,select:focus-visible,input:focus-visible,canvas:focus-visible{outline:2px solid var(--blue);outline-offset:3px}
+#play{min-width:84px;color:white;background:var(--ink);border-color:var(--ink)}#play:hover{background:var(--sea)}
+#tools{padding:9px 0;border-top:1px solid var(--line);gap:8px 10px}
+input{accent-color:var(--sea);cursor:pointer;margin:0;vertical-align:middle}label{cursor:pointer}
+#scrub{flex:1;min-width:90px}#info,#foot,#logging{font-size:12px;color:var(--dim)}#details{font:13px var(--mono);white-space:nowrap}
+#readings{display:grid;grid-template-columns:1.15fr 2fr .95fr 1fr;padding:12px 0;margin:0;border-top:1.5px solid var(--rule);border-bottom:1px solid var(--line);gap:0}
+#readings>div{padding-left:clamp(10px,2vw,30px);border-left:1px solid var(--line);min-width:0}
+#readings>div:first-child{border:none;padding-left:0}dt{color:var(--dim)}dd{margin:0}
+.value{font:normal clamp(24px,2vw,31px)/1.25 var(--serif);letter-spacing:-.025em;min-height:33px;color:var(--ink);margin:3px 0}
+small,.note,figcaption,.legend{font-size:12px;line-height:1.45;color:var(--dim)}.value small{font:normal 14px 'Segoe UI',Arial,sans-serif;letter-spacing:0;margin-left:6px}
+.fig{color:var(--sea);margin-right:9px;font-family:'Segoe UI',Arial,sans-serif;vertical-align:2px;letter-spacing:.09em}
+#plots{display:grid;grid-template-columns:1.05fr 1fr;gap:0 22px;padding:16px 0 8px}
+figure,.charts{min-width:0}.charts{border-left:1px solid var(--line);padding-left:22px;display:flex;flex-direction:column;gap:11px}
+.charts figure+figure{border-top:1px solid var(--line);padding-top:11px}
+.legend{gap:4px 16px;margin:6px 0 3px}.legend>span,.legend label{display:inline-flex;align-items:center;gap:6px}
+.key{display:inline-block;width:16px;height:2px;background:var(--key)}.key.dot{width:8px;height:8px;border-radius:100%}.key.box{width:9px;height:9px}.key.dash{background:none;border-top:2px dashed var(--key);height:1px}
+canvas{width:100%;display:block}#map{height:342px}.graph{height:144px}#strip{height:54px;cursor:default}body.replay #strip,body.replay .graph{cursor:crosshair}
+#timeline{border-top:1px solid var(--line);padding:10px 0 5px}#timeline .legend{margin:0}
+#values{border-collapse:collapse;width:100%;margin:5px 0 9px;border-bottom:1px solid var(--line);font:14px/1.25 var(--mono)}
+th,td{padding:6px 9px;text-align:right}td:first-child,th:first-child{text-align:left}
+td:first-child{font:500 13px 'Segoe UI',Arial,sans-serif}
+td:last-child,th:last-child{text-align:left;color:var(--dim);font:12px 'Segoe UI',Arial,sans-serif;letter-spacing:0;text-transform:none}
+th{font-family:'Segoe UI',Arial,sans-serif;background:var(--faint);border-top:1px solid var(--rule);color:var(--dim)}
+tbody tr+tr{border-top:1px solid #e3e8e9}
+#foot{gap:5px 15px}#logging{font-family:var(--mono);overflow-wrap:anywhere}
+#caption{max-width:115ch;font:14px/1.5 var(--serif);margin-top:8px;color:#364954}
+[hidden]{display:none!important}
+#velocityReadout{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;padding-right:12px}
+#velocityReadout>span{display:grid;gap:2px;min-width:0}
+#velocityReadout b{display:flex;align-items:center;gap:7px;font:600 13px 'Segoe UI',sans-serif;color:var(--dim)}
+#velocityReadout output{font:normal clamp(20px,2vw,30px)/1.16 var(--serif);letter-spacing:-.015em;color:var(--ink)}
+#readings .velblock dt{display:flex;align-items:center;gap:4px 12px;flex-wrap:wrap;margin-bottom:6px}
+#vsource{font-weight:400;letter-spacing:0;text-transform:none;font-size:12px}
+@media(max-width:1450px){main{margin:0}}
+@media(max-width:1000px){#plots{grid-template-columns:1fr;gap:12px}.charts{border-left:0;padding:12px 0 0;border-top:1px solid var(--line)}.graph{height:180px}#readings{grid-template-columns:repeat(3,minmax(0,1fr));row-gap:12px}#readings>.velblock{grid-area:2 / 1 / 3 / -1;border-left:none;border-top:1px solid var(--line);padding:9px 0 0}#readings>div:nth-child(3){grid-area:1 / 2 / 2 / 3}#readings>div:nth-child(4){grid-area:1 / 3 / 2 / 4}#tools{gap:8px}#scrub{min-width:145px}.title>div:last-child{margin-left:0}}
+@media(max-width:690px){#stamp,.status{text-align:left;justify-content:flex-start}#scrub{flex-basis:100%;order:10}#map{height:288px}#session{max-width:100%}th,td{padding:5px 2px}#values{font-size:12px}td:first-child{font-size:12px}.running{font-size:10px}.value{font-size:22px}dt{font-size:10px}.fig{font-size:10px}.title{gap:10px}.graph{height:172px}#tools{flex-wrap:wrap}}
+@media(max-width:560px){#readings dt{font-size:9px;letter-spacing:.065em}#readings .value{font-size:19px;min-height:24px}#readings .value small{font-size:11px;margin-left:3px}#readings dd small{font-size:10px}#readings>div{padding-left:6px}#readings>div:first-child,#readings>.velblock{padding-left:0}#velocityReadout{gap:4px;padding-right:0}#velocityReadout output{font-size:clamp(15px,5.1vw,21px)}#values{display:block}#values thead{display:none}#values tbody{display:block}#values tr{display:grid;grid-template-columns:repeat(3,1fr);padding:6px 0}#values td{display:block;text-align:left;font-size:clamp(10px,2.9vw,13px);min-width:0;padding:2px 0}#values td:first-child{grid-column:1/3;grid-row:1;font-weight:650;font-size:13px}#values td:last-child{grid-column:3;grid-row:1;text-align:right}#values td[data-axis]:before{display:block;content:attr(data-axis);font:11px 'Segoe UI';color:var(--dim)}}
+@page{size:A4 landscape;margin:9mm}
+@media print{#readings>.velblock{grid-area:auto;padding:0 0 0 14px;border-left:1px solid var(--line);border-top:0}#readings>div:nth-child(3),#readings>div:nth-child(4){grid-area:auto}#velocityReadout output{font-size:20px}#velocityReadout b,#vsource{font-size:10px}#readings .velblock dt{margin-bottom:2px}body{background:#fff;-webkit-print-color-adjust:exact;print-color-adjust:exact}main{margin:0;border-top:2px solid;padding:0;max-width:none}#tools,button,select,input{display:none!important}.title{margin:7px 0}.title h1{font-size:23px}.running{font-size:10px;padding:4px 0}.subtitle,small,.note,.legend,figcaption,#foot,#logging{font-size:10px}.status{font-size:10px}#readings{grid-template-columns:1.15fr 2fr .95fr 1fr;padding:5px 0}#readings>div:nth-child(3){border-left:1px solid var(--line);padding-left:16px}.value{font-size:21px;margin:0;min-height:24px}dt{font-size:10px}#plots{grid-template-columns:1fr 1fr;gap:14px;padding:8px 0 4px}.charts{border-top:none;border-left:1px solid var(--line);padding:0 0 0 14px;gap:4px}.charts figure+figure{padding-top:5px}h2{font-size:15px}.legend{margin:3px 0}#map{height:250px}.graph{height:103px}#strip{height:40px}#timeline{padding:5px 0 1px}#values{font-size:11px;margin-bottom:4px}td,th{padding:2px 6px;font-size:10px}td:first-child,td:last-child{font-size:11px}#caption{font-size:11px;max-width:none;margin-top:5px}body:has(#showacc:not(:checked)) #acclabel{display:none}}
+#views,#tools3,#enurow{display:flex;align-items:center;flex-wrap:wrap;gap:4px}
+#views button,#tools3 button,#tools3 select{min-height:27px;font-size:12px;padding:4px 8px}
+#views button[aria-pressed=true]{color:white;background:var(--ink);border-color:var(--ink)}
+#tools3{font-size:12px;color:var(--dim);margin:3px 0 5px}
+#tools3 small{margin-right:auto}
+#tools3 label{margin-right:4px}
+#enurow{margin:6px 0;background:#f1f5f6;font:12px var(--mono);padding:6px 9px;justify-content:space-between;gap:5px 10px}
+#source3{font:600 12px 'Segoe UI',sans-serif;color:#24455a}
+#map.orbit{cursor:grab;touch-action:none;height:clamp(310px,27vw,410px)}
+#map.orbit:active{cursor:grabbing}
+#viz3 label:has(input:disabled){opacity:.52;cursor:default}
+#mapnote{min-height:18px}
+@media(max-width:650px){#tools3 small{width:100%}#enurow{font-size:11px;padding:5px}#source3{width:100%}#map.orbit{height:285px}}
+@media print{#tools3,#views,#viz3 input{display:none}#map.orbit{height:214px}#enurow,#source3{font-size:9px;margin:2px 0;padding:2px}#mapnote{min-height:0}}
+
+</style>
+</head>
+<body>
+<main>
+<header>
+<div class="running between"><strong>Motion Lab <span>/</span> GNSS</strong><span id="instrument">u-blox EVK-F9P &nbsp; · &nbsp; ZED-F9P</span></div>
+<div class="title between"><div><h1 id="title">GNSS position and velocity</h1><p id="sub" class="subtitle"></p></div>
+<div><span id="state" class="status" role="status">Loading</span><div id="stamp">—</div></div></div>
+<div id="tools" class="tools">
+<select id="session" aria-label="Observation session"></select>
+<button id="play">Replay</button><select id="rate" aria-label="Playback speed"><option>1×</option><option>5×</option><option selected>20×</option><option>60×</option></select>
+<input type="range" id="scrub" min="0" max="1" value="1" step="1000" aria-label="Time in recording">
+<span id="details"></span><span id="info"></span>
+<button id="print" style="margin-left:auto">Print / PDF</button>
+</div>
+</header>
+<link rel="stylesheet" href="/live.css"><section id="live"></section>
+<dl id="readings">
+<div><dt>Solution status</dt><dd class="value" id="fix">—</dd><dd><small id="nd"></small></dd></div>
+<div class="velblock"><dt>ECEF velocity (m/s) <span id="vsource"></span></dt>
+<dd id="velocityReadout">
+<span><b><i class="key" style="--key:#183f71"></i>Vx</b><output id="vx" aria-label="ECEF Vx in metres per second">—</output></span>
+<span><b><i class="key" style="--key:#ae4817"></i>Vy</b><output id="vy" aria-label="ECEF Vy in metres per second">—</output></span>
+<span><b><i class="key" style="--key:#76588e"></i>Vz</b><output id="vz" aria-label="ECEF Vz in metres per second">—</output></span>
+</dd></div>
+<div><dt>Ground speed</dt><dd class="value"><span id="ground" style="color:var(--sea)">—</span><small>m/s</small></dd><dd><small id="speedsource"></small></dd></div>
+<div><dt>Horizontal adjustment</dt><dd class="value"><span id="shift">—</span><small>cm</small></dd><dd><small id="filter"></small></dd></div>
+</dl>
+<div id="plots">
+<figure>
+<div class="between"><h2><span class="fig">Fig. 1</span><span id="mapTitle">3D position</span></h2>
+<div id="views"><button id="three" aria-pressed="true">3D</button><button id="two" aria-pressed="false">2D</button></div>
+<select id="scale" hidden aria-label="Map extent"><option value="0">Full extent</option><option value="10">Local ±10 m</option><option value="1">Local ±1 m</option><option value=".1">Local ±10 cm</option><option value=".03">Local ±3 cm</option></select></div>
+<div id="keymap" hidden class="legend"></div>
+<div id="viz3">
+<div class="legend">
+<label><input id="showraw" type="checkbox" checked><i class="key" style="--key:#276298"></i>Receiver</label>
+<label><input id="showkf" type="checkbox" checked><i class="key" style="--key:#00836b"></i>Filtered</label>
+<label id="refkey" hidden><input id="showref" type="checkbox" checked><i class="key dash" style="--key:#ae4817"></i>Reference</label>
+</div>
+<div id="enurow"><span id="source3">Local ENU</span><span id="e3"></span><span id="n3"></span><span id="u3"></span></div>
+</div>
+<canvas id="map" role="img" tabindex="0" aria-label="3D GNSS position. Use the arrow keys to rotate, plus or minus to zoom, Home to reset."></canvas>
+<div id="tools3"><small>Drag to orbit · Shift + drag to pan</small>
+<label>Up <select aria-label="Vertical scale" id="z3"><option value="1">1×</option><option value="2">2×</option><option value="5">5×</option><option value="10">10×</option><option value="20">20×</option></select></label>
+<button id="out3" aria-label="Zoom out">−</button><button id="in3" aria-label="Zoom in">+</button><button id="reset3">Reset</button></div>
+<figcaption id="mapnote"></figcaption>
+
+</figure>
+<div class="charts">
+<figure><div class="between"><h2><span class="fig">Fig. 2</span><span id="speedtitle">Velocity components</span></h2><small id="velunit">m/s</small></div>
+<div id="sl" class="legend"></div><canvas class="graph" id="spd" role="img" aria-label="ECEF velocity components Vx, Vy and Vz and horizontal ground speed over time"></canvas></figure>
+<figure><div class="between"><h2><span class="fig">Fig. 3</span><span id="comparison">Position adjustment</span></h2>
+<select id="measure" aria-label="Position quantity"><option value="delta">Adjustment</option><option value="up">Vertical position</option></select></div>
+<div class="legend"><span class="legend" id="dl" style="margin:0"></span><label id="acclabel"><input type="checkbox" id="showacc" checked> <i class="key dash" style="--key:#9f4612"></i>hAcc</label><span id="unit" style="margin-left:auto"></span></div>
+<canvas class="graph" id="diff" role="img" aria-label="Position comparison over time"></canvas></figure>
+</div>
+</div>
+<figure id="timeline"><div class="between"><h2><span class="fig">Fig. 4</span>Solution status over time</h2><div id="lg" class="legend"></div></div>
+<canvas id="strip" aria-label="Solution status by time"></canvas></figure>
+<table id="values" aria-label="Coordinates and velocities at the selected epoch">
+<thead><tr><th>Quantity</th><th>X</th><th>Y</th><th>Z</th><th>Unit</th></tr></thead>
+<tbody id="vectors"></tbody></table>
+<div class="between" id="foot"><span id="notes"></span><span id="logging"></span></div>
+<p id="caption"></p>
+</main>
+<script>
+'use strict';
+const replay=/*REPLAY*/null;
+const $=id=>document.getElementById(id), put=(id,s)=>$(id).textContent=s;
+const fmt=(v,n=2)=>Number.isFinite(v)?v.toFixed(n):'—';
+const NAVY='#183f71',TEAL='#00695f',RUST='#ae4817',INK='#192f40',GREY='#8496a4',VIOLET='#76588e';
+const cls={FIXED:TEAL,FLOAT:'#cc7a23',DGNSS:VIOLET,SINGLE:'#3d73b6',UNKNOWN:'#92a0a7',INVALID:'#b42839'};
+const display={FIXED:'Fixed',FLOAT:'Float',DGNSS:'DGNSS',SINGLE:'Single',UNKNOWN:'Unknown',INVALID:'Invalid'};
+const modeKey=m=>m==='AUTONOMOUS'?'SINGLE':Object.hasOwn(cls,m)?m:'UNKNOWN';
+const legend=(c,n,k='')=>'<span><i class="key '+k+'" style="--key:'+c+'"></i>'+n+'</span>';
+$('lg').innerHTML=Object.entries(cls).map(([k,c])=>legend(c,display[k],'box')).join('')+legend('#e5e9ed','Missing','box');
+const week=t=>Math.floor(t/604800000);
+const time=t=>replay?clock(t):new Date(t%86400000).toISOString().slice(11,23);
+const clock=t=>[Math.floor(t/60000),Math.floor(t/1000)%60].map(v=>String(v).padStart(2,'0')).join(':');
+let mode='Static',data=[],elapsed=0,playing=false,raf,ts0=0,startElapsed=0,age=null,offline=false,lastfile='',missed=0,errors=0,now=0,track=[],active=[],from=0,to=0,stale=false,printing=false;
+function graphArea(id){
+ const el=$(id),d=printing?3:Math.max(window.devicePixelRatio||1,1.5),W=el.clientWidth,H=el.clientHeight;
+ el.width=Math.round(W*d);el.height=Math.round(H*d);
+ const c=el.getContext('2d');c.scale(d,d);c.font=(printing?'10px':'11px')+' Arial, sans-serif';
+ c.lineJoin='round';c.lineCap='round';
+ function line(x,y,a,b,col='#dce3e6',w=1){c.strokeStyle=col;c.lineWidth=w;c.beginPath();c.moveTo(x,y);c.lineTo(a,b);c.stroke()}
+ function dot(x,y,r,col){c.fillStyle=col;c.beginPath();c.arc(x,y,r,0,2*Math.PI);c.fill()}
+ function text(x,y,t,align='center',col='#405669'){c.textAlign=align;c.fillStyle=col;c.fillText(t,x,y)}
+ return {c,W,H,line,dot,text,el}
+}
+function nice(x){const k=Math.pow(10,Math.floor(Math.log10(Math.max(1e-9,x))));return k*([1,2,2.5,5,10].find(a=>a*k>=x)||10)}
+const tick=v=>String(Number(v.toFixed(4))).replace('-','−');
+// Orthographic camera, with raw and filter positions in the same fixed ENU frame.
+const orbit=(()=>{
+ const el=$('map'),clamp=(n,a,b)=>Math.max(a,Math.min(n,b)),tau=Math.PI*2;
+ let three=true,az,tilt,zoom,dx,dy,drag,focus=null,queued=false;
+ function home(){az=.58;tilt=.54;zoom=1;dx=dy=0;$('z3').value='1'}
+ home();
+ function title(){
+   put('mapTitle',three?'3D position':mode==='Static'?'Horizontal scatter':'Horizontal trajectory');
+   $('scale').hidden=$('keymap').hidden=three;
+   $('tools3').hidden=$('viz3').hidden=!three;
+   el.classList.toggle('orbit',three);
+   $('three').setAttribute('aria-pressed',String(three));$('two').setAttribute('aria-pressed',String(!three));
+   el.setAttribute('aria-label',three?'3D position. Arrow keys rotate, plus and minus zoom, Home resets.':'East and North at equal scale');
+ }
+ function clear(){
+   focus=null;title();put('source3','Local ENU');for(const k of ['e3','n3','u3'])put(k,'—');
+   $('refkey').hidden=true;
+ }
+ const choices=[['raw','showraw','#276298','Receiver'],['pos','showkf','#00836b','Filtered'],['ref','showref','#ae4817','Reference']];
+ function draw3(r){
+   focus=r;title();
+   if(!three){mapView(r);return}
+   const {W,H,c,line,dot,text}=graphArea('map');
+   if(!W||!H)return;
+   const all=replay?data:track;
+   const present=choices.filter(([k,id])=>{
+     const found=all.some(p=>p[k]!=null);
+     $(id).disabled=!found;
+     if(k==='ref')$('refkey').hidden=!found;
+     return found
+   });
+   if(!present.length){clear();text(W/2,H/2,'Waiting for a valid position');put('mapnote','Origin pending');return}
+   if(!present.some(([,id])=>$(id).checked))$(present[0][1]).checked=true;
+   const visible=present.filter(([,id])=>$(id).checked);
+   const selectedKey=['pos','raw','ref'].find(k=>r?.[k]&&visible.some(v=>v[0]===k));
+   const point=r?.[selectedKey];
+   const pts=visible.flatMap(([k])=>all.map(p=>p[k]).filter(Boolean));
+   const lo=[0,1,2].map(i=>Math.min(...pts.map(v=>v[i]))),hi=[0,1,2].map(i=>Math.max(...pts.map(v=>v[i])));
+   const z=Number($('z3').value),factor=[1,1,z],size=hi.map((b,i)=>(b-lo[i])*factor[i]);
+   const span=Math.max(.04,...size),unit=span<1?'cm':'m',mult=unit==='cm'?100:1;
+   const mid=hi.map((b,i)=>(b+lo[i])/2);
+   const side=size.map((d,i)=>Math.max(d*1.09,span*(i===2?.15:.22))/2);
+   const fmt3=x=>fmt(x*mult,mult===1?3:2);
+   put('source3',point?choices.find(v=>v[0]===selectedKey)[3]+' · '+unit:'No current point');
+   ['e3','n3','u3'].forEach((id,i)=>put(id,['E  ','N  ','U  '][i]+(point?fmt3(point[i]):'—')));
+   const ca=Math.cos(az),sa=Math.sin(az),st=Math.sin(tilt),ct=Math.cos(tilt);
+   const px=Math.abs(ca)*side[0]+Math.abs(sa)*side[1];
+   const py=st*(Math.abs(sa)*side[0]+Math.abs(ca)*side[1])+ct*side[2];
+   const pad=W<400?49:64;
+   const m=zoom*Math.min((Math.max(W,2*pad+20)-2*pad)/(2*px),(H-83)/(2*py));
+   const proj=([x,y,u])=>[W/2+dx*W+m*(ca*x-sa*y),H/2+dy*H-4-m*(st*(sa*x+ca*y)+ct*u)];
+   const local=v=>v.map((x,i)=>(x-mid[i])*factor[i]);
+   const edge=(a,b,col='#cedce0',width=.85)=>line(...proj(a),...proj(b),col,width);
+   const [sx,sy,sz]=side,nearX=sa>=0?-sx:sx,nearY=ca>=0?-sy:sy;
+   const base=[[nearX,nearY,-sz],[-nearX,nearY,-sz],[-nearX,-nearY,-sz],[nearX,-nearY,-sz]];
+   const left=base.reduce((a,b)=>proj(a)[0]<proj(b)[0]?a:b);
+   const top=p=>[p[0],p[1],sz];
+   function face(poly,color){c.fillStyle=color;c.beginPath();poly.forEach(p=>c.lineTo(...proj(p)));c.closePath();c.fill()}
+   face([...base],'#f2f6f8');face([base[1],base[2],top(base[2]),top(base[1])],'#f8fafb');
+   face([base[2],base[3],top(base[3]),top(base[2])],'#f8fafb');
+   for(let i=0;i<4;i++)edge(base[i],base[(i+1)%4],'#adbdc6');
+   for(const a of base.slice(1))edge(a,top(a),'#c2d1da');
+   const placed=[];
+   function label(x,y,msg,col,main=false){
+     const size=printing?9:W<400?10:11;
+     c.font=(main?'600 ':'')+size+'px Arial';
+     const w=c.measureText(msg).width/2+3,h=size*.62;
+     x=clamp(x,w,W-w);y=clamp(y,h+1,H-h-1);
+     if(!main&&placed.some(p=>Math.abs(x-p[0])<w+p[2]&&Math.abs(y-p[1])<2*h))return;
+     placed.push([x,y,w]);text(x,y+size*.33,msg,'center',col)
+   }
+   const axes=[
+    [base[0],base[1],'East',ca>=0?1:-1],
+    [base[0],base[3],'North',sa>=0?-1:1],
+    [left,top(left),'Up',-1]
+   ];
+   axes.forEach(([a,b,name,dir],i)=>{
+     const p=proj(a),q=proj(b);
+     edge(a,b,'#758e9d',1.1);
+     const axis=name+' ('+unit+')'+(i===2&&z>1?' ×'+z:'');
+     if(i===2)label(q[0],q[1]-16,axis,INK,true);
+     else label((p[0]+q[0])/2+dir*22,(p[1]+q[1])/2+31,axis,INK,true)
+   });
+   axes.forEach(([a,b,name,dir],i)=>{
+     const p=proj(a),q=proj(b),length=Math.hypot(p[0]-q[0],p[1]-q[1]);
+     const step=nice((2*side[i]/factor[i])/Math.max(2.6,Math.min(8,length/(i===2?25:49))));
+     const first=Math.ceil((mid[i]-side[i]/factor[i])/step),last=Math.floor((mid[i]+side[i]/factor[i])/step);
+     for(let j=first;j<=last;j++){
+       const g=a.slice();g[i]=(j*step-mid[i])*factor[i];
+       if(i<2){const back=g.slice();back[1-i]*=-1;edge(g,back);edge(back,top(back),'#e3e9ed')}
+       else {const at=v=>[v[0],v[1],g[2]];edge(at(base[1]),at(base[2]));edge(at(base[2]),at(base[3]))}
+       const [x,y]=proj(g);
+       if(x>=0&&x<=W&&y>=0&&y<=H)label(x+dir*(i===2?21:10),y+(i===2?0:13),tick(j*step*mult),'#52697a')
+     }
+   });
+   const moving=mode!=='Static';
+   function series(k,color,shadow){
+     c.save();c.strokeStyle=color;c.fillStyle=color;
+     c.lineWidth=shadow?1:k==='pos'?2.4:1.8;
+     c.globalAlpha=shadow?.16:k==='raw'?.82:.93;
+     if(k==='ref'&&!shadow)c.setLineDash([6,4]);
+     let prev=null;c.beginPath();
+     for(const row of track){
+       const v=row[k];if(!v){prev=null;continue}
+       const p=local(v);if(shadow)p[2]=-sz;
+       const [x,y]=proj(p);
+       if(moving&&prev&&row.t-prev.t<=Math.min(1500,1.5*(row.interval||1000))&&!(k==='pos'&&row.kf==='RESET'))c.lineTo(x,y);
+       else c.moveTo(x,y);
+       if(!shadow&&k!=='ref')c.fillRect(x-(moving?.65:1.35),y-(moving?.65:1.35),moving?1.3:2.7,moving?1.3:2.7);
+       prev=row;
+     }
+     c.stroke();c.restore()
+   }
+   if(moving)series(visible[0][0],'#45667d',true);
+   for(const [k,,color] of visible)series(k,color,false);
+   for(const [k,,color] of visible){
+     if(!r?.[k])continue;
+     const p=local(r[k]),[x,y]=proj(p);
+     c.setLineDash([3,3]);edge(p,[p[0],p[1],-sz],color,1);c.setLineDash([]);
+     dot(x,y,5.6,'white');dot(x,y,4.3,color);dot(x,y,1.5,'white')
+   }
+   const n=track.filter(p=>p.pos).length;
+   put('mapnote','Local ENU · First valid receiver position as origin · '+(z===1?'Equal axis scale':'Up exaggerated ×'+z)+' · '+(n?n+' / '+track.length+' filtered':'No filtered positions')+(r?'':' · History only'));
+ }
+ function repaint(){if(data.length&&!queued){queued=true;requestAnimationFrame(()=>{queued=false;if(data.length)draw3(focus)})}}
+ function scaleBy(n){zoom=clamp(zoom*n,.45,24);repaint()}
+ function turn(x,y){az=(az+x)%tau;tilt=clamp(tilt+y,.085,1.49);repaint()}
+ $('three').onclick=()=>{three=true;title();draw()};
+ $('two').onclick=()=>{three=false;title();draw()};
+ $('in3').onclick=()=>scaleBy(1.28);$('out3').onclick=()=>scaleBy(1/1.28);
+ $('reset3').onclick=()=>{home();repaint()};
+ for(const key of ['z3','showkf','showraw','showref'])$(key).onchange=repaint;
+ el.addEventListener('pointerdown',e=>{
+   if(!three||e.button!==0)return;drag=[e.clientX,e.clientY,e.shiftKey];el.setPointerCapture(e.pointerId)
+ });
+ el.addEventListener('pointermove',e=>{
+   if(!drag||!three)return;
+   const x=e.clientX-drag[0],y=e.clientY-drag[1];drag[0]=e.clientX;drag[1]=e.clientY;
+   if(drag[2]){dx+=x/el.clientWidth;dy+=y/el.clientHeight;repaint()}else turn(x*.009,y*.008)
+ });
+ el.onlostpointercapture=el.onpointercancel=el.onpointerup=()=>{drag=null};
+ el.addEventListener('wheel',e=>{if(three&&!e.ctrlKey){e.preventDefault();scaleBy(Math.exp(-clamp(e.deltaY,-165,165)*.002))}},{passive:false});
+ el.onkeydown=e=>{
+   if(!three)return;
+   const act={ArrowUp:()=>turn(0,.09),ArrowDown:()=>turn(0,-.09),ArrowLeft:()=>turn(-.12,0),ArrowRight:()=>turn(.12,0),'+':()=>scaleBy(1.2),'=':()=>scaleBy(1.2),'-':()=>scaleBy(1/1.2),Home:()=>{home();repaint()}}[e.key];
+   if(act){e.preventDefault();act()}
+ };
+ title();return {draw:draw3,clear,home,title}
+})();
+
+
+function mapView(r){
+ const {W,H,c,line,dot,text}=graphArea('map'),L=51,R=W-17,T=14,B=H-37;
+ const pts=(replay?data:track).flatMap(p=>[p.raw,p.pos]).filter(Boolean);
+ if(!pts.length){text(W/2,H/2,'Waiting for a valid position');put('mapnote','The first valid position sets the local origin.');return}
+ const rad=Number($('scale').value),q=r?.pos||r?.raw||track.at(-1)?.pos||track.at(-1)?.raw||[0,0];
+ const span=i=>[Math.min(...pts.map(p=>p[i])),Math.max(...pts.map(p=>p[i]))];
+ const [x0,x1]=span(0),[y0,y1]=span(1);
+ const cx=rad?q[0]:(x0+x1)/2,cy=rad?q[1]:(y0+y1)/2;
+ const m=rad?Math.min(R-L,B-T)/(2*rad):Math.min((R-L)/Math.max(.045,x1-x0),(B-T)/Math.max(.045,y1-y0))*.85;
+ const X=x=>(L+R)/2+(x-cx)*m,Y=y=>(B+T)/2-(y-cy)*m;
+ const step=nice((W<460?50:58)/m),mult=m>450?100:1,u=mult===100?'cm':'m';
+ for(let i=Math.ceil((cx-(R-L)/2/m)/step);X(i*step)<=R+.01;i++){
+   let a=X(i*step);line(a,T,a,B,i===0?'#a3b1bd':'#e0e5e6');text(a,B+15,tick(i*step*mult))
+ }
+ for(let i=Math.ceil((cy-(B-T)/2/m)/step);Y(i*step)>=T-.01;i++){
+   let a=Y(i*step);line(L,a,R,a,i===0?'#a3b1bd':'#e0e5e6');text(L-6,a+3,tick(i*step*mult),'right')
+ }
+ line(L,T,L,B,INK);line(L,B,R,B,INK);
+ text((L+R)/2,H-3,'East ('+u+')');c.save();c.translate(11,(T+B)/2);c.rotate(-Math.PI/2);text(0,0,'North ('+u+')');c.restore();
+ c.save();c.beginPath();c.rect(L,T,R-L,B-T);c.clip();
+ for(const [key,col] of [['raw',GREY],['pos',TEAL]]){
+   let prev=null;c.globalAlpha=key==='raw'?.66:.87;
+   for(const p of track){
+      const v=p[key];if(!v){prev=null;continue}
+      const x=X(v[0]),y=Y(v[1]);
+      if(prev&&mode!=='Static'&&p.t-prev.t<=Math.min(1500,1.5*(p.interval||1000))&&!(key==='pos'&&p.kf==='RESET'))line(prev.x,prev.y,x,y,col,key==='raw'?1:1.9);
+      if(key==='raw'){c.strokeStyle=col;c.lineWidth=1.15;c.beginPath();c.arc(x,y,2.25,0,Math.PI*2);c.stroke()}else dot(x,y,2,col);
+      prev={x,y,t:p.t}
+   }
+ }
+ c.globalAlpha=1;
+ if(r&&(r.pos||r.raw)){
+   const p=r.pos||r.raw,x=X(p[0]),y=Y(p[1]);dot(x,y,6,INK);dot(x,y,4.7,'white');dot(x,y,3,cls[modeKey(r.mode)]);
+
+ }
+ c.restore();
+ put('mapnote','Equal scales · First valid position as origin · '+track.filter(p=>p.pos).length+' of '+track.length+' epochs with '+(mode==='External'?'processed':'filter')+' output.')
+}
+
+function graph(id,series=[]){
+ const {W,H,c,line,dot,text,el}=graphArea(id),strip=id==='strip',L=strip?3:45,R=W-11,T=strip?8:10,B=H-22;
+ el.dataset.left=L;el.dataset.right=R;
+ const X=t=>L+(R-L)*(t-from)/Math.max(1,to-from);
+ if(strip){
+   c.fillStyle='#e5e9ed';c.fillRect(L,T,R-L,B-T);
+   for(let i=0;i<active.length;i++){
+     const p=active[i];
+     while(i+1<active.length && active[i+1].mode===p.mode && active[i+1].t-active[i].t<=Math.min(1500,1.5*(active[i+1].interval||1000)))i++;
+     const start=Math.max(L,X(p.t-Math.min(500,p.interval/2))),end=Math.min(R,X(active[i].t+Math.min(500,active[i].interval/2)));
+     c.fillStyle=cls[modeKey(p.mode)];c.fillRect(start,T,Math.max(.45,end-start),B-T);
+   }
+ }else{
+   const vals=series.flatMap(([fn])=>active.map(fn)).filter(Number.isFinite);
+   const diff=id==='diff',up=diff&&$('measure').value==='up';
+   const mult=diff&&vals.length&&Math.max(...vals.map(Math.abs))<.6?100:1;
+   if(diff)put('unit',mult===1?'m':'cm');
+   if(!vals.length){text(W/2,H/2,'No measurements in this interval');return}
+   const top=Math.max(.001,...vals)*mult,bottom=Math.min(0,...vals)*mult;
+   const step=nice((top-bottom)/4.3),low=Math.floor(bottom/step),high=Math.ceil(top/step);
+   const Y=v=>B-(v/step-low)/(high-low)*(B-T);
+   for(let i=low;i<=high;i++){const y=Y(i*step);line(L,y,R,y,i===0?'#a3b1bd':'#e2e7ea');text(L-5,y+3,tick(i*step),'right')}
+   line(L,T,L,B,INK);line(L,B,R,B,INK);
+   for(const [fn,col,w,dash] of series){
+      let prev;c.setLineDash(dash?[5,3]:[]);
+      c.beginPath();c.strokeStyle=col;c.lineWidth=w;
+      for(const p of active){
+         const value=fn(p);
+         if(!Number.isFinite(value)){prev=null;continue}
+         const x=X(p.t),y=Y(mult*value);
+         if(prev&&p.t-prev.t<=Math.min(1500,1.5*(p.interval||1000))&&!(p.kf==='RESET'&&(up||diff)))c.lineTo(x,y);
+         else c.moveTo(x,y);
+         prev=p
+      }
+      c.stroke();c.setLineDash([]);
+      for(const p of active){
+         const value=fn(p);
+         if(Number.isFinite(value)&&(!dash||active.length===1))dot(X(p.t),Y(mult*value),p.t===now?3:Math.min(1.4,w*.8),col)
+      }
+   }
+ }
+ if(replay){let x=X(now);line(x,T-3,x,B+2,INK,1.2);dot(x,T-3,2.5,INK)}
+ const n=Math.max(1,Math.min(strip?10:6,Math.floor((R-L)/105)));
+ for(let j=0;j<=n;j++){
+    const t=Math.round(from+(to-from)*j/n);
+    const x=Math.min(R,Math.max(L,X(t)));line(x,B,x,B+3,INK);
+    text(x,H-5,time(t).slice(0,8),j===0?'left':j===n?'right':'center')
+ }
+}
+function vector(label,v,axes,unit,n){
+ const row=document.createElement('tr');
+ for(const [i,val] of [label,...[0,1,2].map(j=>fmt(v?.[j],n)),unit].entries()){
+   const td=document.createElement('td');td.textContent=val;
+   if(i>=1&&i<=3)td.dataset.axis=axes[i-1];row.append(td)
+ }
+ $('vectors').append(row)
+}
+const axes=[{id:'vx',label:'Vx',color:NAVY},{id:'vy',label:'Vy',color:RUST},{id:'vz',label:'Vz',color:VIOLET}];
+const velocitySeries=axes.map((axis,i)=>[row=>row.vxyz?.[i],axis.color,1.25]);
+// The monitor supplies horizontal speed in the local tangent plane.
+const groundSeries=[row=>row.speed,TEAL,1.95];
+function labels(){
+ const ext=mode==='External',stat=mode==='Static',final=ext?'Processed':'Filtered';
+ const camera='GNSS position and velocity';
+ put('title',mode+' GNSS observations');
+ document.title=camera+' | '+(replay?mode:'Live')+' | Motion Lab';
+ put('sub',(replay?mode+'  ·  ':'')+(ext?'External solution':stat?'Static test':'Kinematic test')+'  ·  '+(ext?'Time-matched input':stat?'Static Kalman filter':'Constant-velocity Kalman filter')+'  ·  '+(replay?'Elapsed time':'GPS time'));
+ put('vsource',ext?'External input':'NAV-VELECEF');
+ orbit.title();
+ $('keymap').innerHTML=legend(GREY,'Receiver','dot')+legend(TEAL,final,'dot');
+ put('speedsource','Horizontal projection');
+ put('speedtitle','ECEF velocity and ground speed');
+ put('velunit','m/s');
+ $('spd').setAttribute('aria-label','ECEF velocity components Vx, Vy and Vz and horizontal ground speed over time');
+ $('sl').innerHTML=(axes.map(a=>legend(a.color,a.label)).join(''))+legend(TEAL,'Ground speed');
+ const up=$('measure').value==='up';
+ $('acclabel').hidden=up;
+ put('comparison',up?'Vertical position':'Horizontal adjustment');
+ $('dl').innerHTML=up?legend(GREY,'Receiver')+legend(TEAL,final):legend(TEAL,ext?'Processed displacement':'Filter displacement');
+ put('caption',
+   (ext?'The monitor displays external ECEF velocities. ':'The Kalman filter updates position only. Vx, Vy and Vz are signed Earth-centred, Earth-fixed velocity components. ')+
+   'Ground speed is the magnitude of the horizontal projection. It excludes local vertical motion.');
+}
+function draw(){
+ const last=data.at(-1);
+ if(!last){
+   orbit.clear();
+   for(const k of ['fix','vx','vy','vz','ground','shift','stamp'])put(k,'—');
+   for(const k of ['nd','filter','notes'])put(k,'');
+   put('mapnote','Check the receiver port and navigation messages.');
+   $('vectors').replaceChildren();
+   for(const id of ['map','spd','diff','strip']){
+      const {W,H,text}=graphArea(id);
+      text(W/2,H/2,offline?'Monitor disconnected':'Waiting for paired observations')
+   }
+   return
+ }
+ const first=data[0].t;
+ now=replay?first+elapsed:last.t;
+ track=replay?data.filter(p=>p.t<=now):data;
+ const end=track.at(-1),gap=now-end.t>=1000;
+ stale=replay?gap:offline||age==null||age>2.5;
+ from=replay?first:Math.max(first,now-120000);to=replay?last.t:Math.max(now,first+10000);
+ active=(replay?data:track).filter(p=>p.t>=from);
+ const r=stale?null:end;
+ put('stamp',replay?time(now)+' elapsed':'Week '+week(now)+' · '+time(now)+' GPST');
+ if(replay){
+   $('scrub').value=elapsed;
+   $('scrub').setAttribute('aria-valuetext',time(now)+' elapsed');
+   put('details',clock(elapsed)+' / '+clock(last.t-first));
+   put('state',gap?'Missing epoch':playing?'Playing':elapsed===last.t-first?'Session end':'Paused');
+   $('state').className='status'+(gap?' warn':'');
+   put('logging','Single receiver · elapsed time');
+ }
+ const sol=r?modeKey(r.mode):null;
+ put('fix',sol?display[sol]:'—');$('fix').style.color=sol?cls[sol]:'#596d7c';
+ const known=track.filter(p=>!['UNKNOWN','INVALID'].includes(p.mode));
+ put('nd',known.filter(p=>p.mode==='FIXED').length+' / '+known.length+' classified epochs fixed');
+ axes.forEach((a,i)=>put(a.id,fmt(r?.vxyz?.[i],3)));
+ put('shift',fmt(r?.delta!=null?r.delta*100:null));
+ put('ground',fmt(r?.speed,3));
+ const labelsKF={UPDATED:'Filter updated',INIT:'Initialised',RESET:'Reinitialised',NO_UPDATE:'No update',WAIT_FIXED:'Awaiting fixed solution',EXTERNAL:'External solution',REJECTED:'Measurement rejected',UNAVAILABLE:'No valid position',OUT_OF_ORDER:'Time out of sequence'};
+ put('filter',r?(labelsKF[r.kf]||'No filter status'):'No current measurement');
+ $('vectors').replaceChildren();
+ if(replay){
+   vector('Receiver position · ENU',r?.raw,'ENU','m',4);
+   vector('Filtered position · ENU',r?.pos,'ENU','m',4);
+   vector('Reference position · ENU',r?.ref,'ENU','m',4);
+ } else {
+ vector('Receiver position · ECEF',r?.rawxyz,'XYZ','m',4);
+ vector((mode==='External'?'Processed':'Filtered')+' position · ECEF',r?.xyz,'XYZ','m',4);
+ }
+ vector('Velocity · ECEF',r?.vxyz,['Vx','Vy','Vz'],'m/s',3);
+ orbit.draw(r);
+ const series=[...velocitySeries,groundSeries];
+ const up=$('measure').value==='up';
+ const comp=up?[[p=>p.raw?.[2],GREY,1.2],[p=>p.pos?.[2],TEAL,1.9]]:[[p=>p.delta,TEAL,1.55]];
+ if(!up&&$('showacc').checked)comp.unshift([p=>p.ha,RUST,1.45,true]);
+ graph('spd',series);graph('diff',comp);graph('strip');
+ put('notes',replay?'Full time series · Select a time to inspect an epoch · '+(data.length)+' positions · '+(1+(last.t-first)/1000-data.length)+' missing seconds':
+ 'Time plots: last 120 s · '+end.n+' receiver epochs · '+end.gaps+' gaps over 1.5 s');
+}
+function stop(){
+ playing=false;cancelAnimationFrame(raf);put('play',elapsed>=+$('scrub').max?'Replay':'Play')
+}
+function load(){
+ orbit.home();
+ mode=$('session').value;data=replay[mode];
+ elapsed=data.at(-1).t-data[0].t;$('scrub').max=elapsed;stop();labels();draw()
+}
+function step(ts){
+ if(!playing)return;
+ if(!ts0)ts0=ts;
+ const e=Math.min(+$('scrub').max,startElapsed+Math.floor((ts-ts0)*parseFloat($('rate').value)/1000)*1000);
+ if(e!==elapsed){elapsed=e;if(e>=+$('scrub').max)stop();draw()}
+ if(playing)raf=requestAnimationFrame(step)
+}
+function seek(e){elapsed=Math.min(+$('scrub').max,Math.max(0,Math.round(e/1000)*1000));stop();draw()}
+$('print').onclick=()=>{stop();draw();window.print()};
+$('showacc').onchange=draw;$('scale').onchange=draw;$('measure').onchange=()=>{labels();draw()};
+
+if(replay){
+ document.body.classList.add('replay');
+ $('refkey').hidden=false;
+ document.querySelectorAll('#values th').forEach((th,i)=>{
+   if(i>0 && i<4)th.textContent=['E / X','N / Y','U / Z'][i-1];
+ });
+ for(const key of Object.keys(replay)) $('session').add(new Option(key,key));
+ $('session').onchange=load;
+ $('play').onclick=()=>{
+   if(playing){stop();draw();return}
+   if(elapsed>=+$('scrub').max)elapsed=0;
+   playing=true;ts0=0;startElapsed=elapsed;put('play','Pause');draw();
+   raf=requestAnimationFrame(step);
+ };
+ $('scrub').oninput=()=>seek(+$('scrub').value);
+ for(const id of ['spd','diff','strip'])$(id).onclick=e=>{
+   const box=e.currentTarget.getBoundingClientRect();
+   const {left,right}=e.currentTarget.dataset;
+   seek((e.clientX-box.left-Number(left))/(Number(right)-Number(left))*+$('scrub').max);
+ };
+ load();
+} else {
+ for(const id of ['play','rate','session','scrub','details'])$(id).hidden=true;
+}
+window.addEventListener('resize',draw);
+window.addEventListener('beforeprint',()=>{printing=true;draw()});
+window.addEventListener('afterprint',()=>{printing=false;draw()});
+</script>
+<script src="/live.js"></script>
+</body></html>
